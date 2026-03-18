@@ -1,0 +1,55 @@
+name: Create Version Bump PR
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  create-version-bump:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: main
+        fetch-depth: 0
+
+    - uses: astral-sh/setup-uv@v5
+
+    - name: Install just
+      run: |
+        curl --proto =https --tlsv1.2 -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin
+
+    - name: Compute version and create bump branch
+      run: |
+        VERSION=$(just get-next-minor-version)
+        echo "version=$VERSION" >> $GITHUB_ENV
+        echo "Version: $VERSION (minor bump on main)"
+
+        git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git config --local user.name "github-actions[bot]"
+
+        BRANCH_NAME="version-bump/$VERSION"
+        git switch -c "$BRANCH_NAME"
+
+        just prepare-release $VERSION
+
+        echo "branch_name=$BRANCH_NAME" >> $GITHUB_ENV
+
+    - name: Push bump branch
+      run: |
+        git push origin "${{ env.branch_name }}"
+
+    - name: Create Pull Request
+      run: |
+        PR_URL=$(gh pr create \
+          -B main \
+          -H "${{ env.branch_name }}" \
+          --title "chore(release): bump version to ${{ env.version }} (minor)" \
+          --body "Bumps version to **${{ env.version }}**. Merging this PR will trigger creation of the \`release/${{ env.version }}\` branch and release PR.")
+        echo "pr_url=$PR_URL" >> $GITHUB_ENV
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

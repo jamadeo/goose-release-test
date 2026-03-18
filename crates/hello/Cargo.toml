@@ -1,0 +1,8 @@
+[package]
+name = "hello"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "build_canonical_models"
+path = "src/main.rs"
